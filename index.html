@@ -1,0 +1,1213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Statistical Physics: Boltzmann Distribution &amp; Ideal Gas Simulation</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-deep: #130b20;
+      --bg-panel: #1c112d;
+      --purple-primary: #2E1A47;
+      --violet-accent: #6A359C;
+      --gold-accent: #f59e0b;
+    }
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-deep);
+      color: #f3f0f8;
+      overflow-x: hidden;
+    }
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(106, 53, 156, 0.35);
+      height: 6px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #f59e0b;
+      border: 2px solid #fff;
+      cursor: pointer;
+      box-shadow: 0 0 8px rgba(245, 158, 11, 0.6);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+    .glass-card {
+      background: linear-gradient(145deg, rgba(46, 26, 71, 0.72), rgba(22, 13, 36, 0.88));
+      border: 1px solid rgba(168, 127, 214, 0.22);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(10px);
+    }
+    .metric-card {
+      background: rgba(20, 12, 33, 0.75);
+      border: 1px solid rgba(139, 92, 246, 0.25);
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+    .metric-card:hover {
+      border-color: rgba(245, 158, 11, 0.55);
+      transform: translateY(-1px);
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, #6A359C, #4c2275);
+      border-color: #f59e0b;
+      color: #ffffff;
+      box-shadow: 0 4px 16px rgba(106, 53, 156, 0.45);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Navigation & Lecture Header -->
+  <header class="border-b border-purple-800/40 bg-[#170d26]/90 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-2.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#6A359C] to-[#f59e0b] flex items-center justify-center shadow-lg shrink-0">
+          <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="2.5" fill="currentColor"/>
+            <ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(30 12 12)"/>
+            <ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(-30 12 12)"/>
+            <ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(90 12 12)"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">
+            Boltzmann Distribution and <span class="text-amber-400">Helmholtz Free Energy</span>
+          </h1>
+          <p class="text-[11px] text-purple-300/85">
+            Statistical Physics &mdash; Interactive Modeling of Two-State System &amp; Ideal Gas (Kittel &amp; Kroemer, Ch. 3)
+          </p>
+        </div>
+      </div>
+
+      <!-- Mode Switcher & Global Playback Controls -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex rounded-xl bg-[#12091f] p-1 border border-purple-700/40">
+          <button id="tab-gas" onclick="switchMode('gas')" class="tab-btn active px-3 py-1 rounded-lg text-xs font-semibold border border-transparent transition">
+            1. Ideal Gas: N Atoms in a Box
+          </button>
+          <button id="tab-two" onclick="switchMode('two')" class="tab-btn px-3 py-1 rounded-lg text-xs font-semibold text-purple-200 border border-transparent transition">
+            2. Two-State System (Energy 0 &amp; &epsilon;)
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5 ml-auto lg:ml-1">
+          <button id="btn-play-pause" onclick="togglePlay()" class="px-3 py-1 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition shadow flex items-center gap-1">
+            <span id="play-icon">&#10074;&#10074;</span>
+            <span id="play-label">Pause</span>
+          </button>
+          <button onclick="resetSimulation()" class="px-3 py-1 rounded-xl bg-purple-900/70 hover:bg-purple-800 border border-purple-500/40 text-purple-100 font-semibold text-xs transition">
+            Reset
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-3 space-y-3">
+
+    <!-- ========================================================= -->
+    <!-- MODE 1: IDEAL GAS: N ATOMS IN A BOX                       -->
+    <!-- ========================================================= -->
+    <section id="section-gas" class="space-y-3">
+      <!-- Lecture Regime Presets Bar -->
+      <div class="glass-card rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Lecture Regimes:</span>
+          <span class="text-xs text-purple-300">Compare classical regime (n &ll; n<sub>Q</sub>) with quantum overlap</span>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="applyGasPreset('room')" class="px-2.5 py-1 rounded-xl text-xs font-semibold bg-[#2E1A47] hover:bg-[#6A359C] border border-purple-400/30 transition">
+            Room Temp (300 K)
+          </button>
+          <button onclick="applyGasPreset('high')" class="px-2.5 py-1 rounded-xl text-xs font-semibold bg-[#2E1A47] hover:bg-[#6A359C] border border-amber-400/40 text-amber-200 transition">
+            High Temp (800 K)
+          </button>
+          <button onclick="applyGasPreset('cryo')" class="px-2.5 py-1 rounded-xl text-xs font-semibold bg-[#2E1A47] hover:bg-[#6A359C] border border-cyan-400/40 text-cyan-200 transition">
+            Cryogenic Limit (5 K &mdash; Quantum Regime)
+          </button>
+        </div>
+      </div>
+
+      <!-- Main Grid: Cubical Box Chamber + Speed Distribution & Partition Metrics -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+        
+        <!-- Left 7 Cols: Cubical Box Simulation -->
+        <div class="lg:col-span-7 glass-card rounded-2xl p-3.5 flex flex-col justify-between">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div>
+              <h2 class="text-sm font-bold text-white">
+                Ideal Gas in a Cubical Box (Volume V = L&sup3;)
+              </h2>
+              <p class="text-[11px] text-purple-300/85">
+                Non-interacting identical atoms &bull; Cyan halos show thermal de Broglie wavelength &lambda;<sub>th</sub> &prop; &tau;<sup>&minus;1/2</sup>
+              </p>
+            </div>
+            <div class="font-mono-tech text-[11px] px-2.5 py-1 rounded-lg bg-purple-950/90 border border-purple-500/40 text-amber-300">
+              Z<sub>N</sub> = (1/N!) Z<sub>1</sub><sup>N</sup> , Z<sub>1</sub> = n<sub>Q</sub>V
+            </div>
+          </div>
+
+          <!-- Compact, Crisp Chamber Canvas Container -->
+          <div id="gas-canvas-wrapper" class="relative w-full h-[270px] sm:h-[285px] rounded-xl overflow-hidden bg-[#0e0718] border border-purple-700/50 shadow-inner">
+            <canvas id="gasCanvas" class="block w-full h-full"></canvas>
+          </div>
+
+          <!-- Chamber Controls -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 mt-3 pt-2.5 border-t border-purple-700/30">
+            <!-- Temperature T & Fundamental Temperature tau -->
+            <div class="bg-[#150c24] p-2 rounded-xl border border-purple-800/40">
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="text-purple-200 font-semibold">Temp T (K)</span>
+                <span id="val-T" class="font-mono-tech text-amber-400 font-bold">300 K</span>
+              </div>
+              <input id="slider-T" type="range" min="3" max="1000" step="1" value="300" class="w-full" oninput="updateGasParams()">
+              <div class="flex justify-between text-[10px] text-purple-300 mt-1">
+                <span>&tau; = kT:</span>
+                <span id="val-tau" class="font-mono-tech text-cyan-300">25.85 meV</span>
+              </div>
+            </div>
+
+            <!-- Volume V -->
+            <div class="bg-[#150c24] p-2 rounded-xl border border-purple-800/40">
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="text-purple-200 font-semibold">Volume V</span>
+                <span id="val-V" class="font-mono-tech text-amber-400 font-bold">3.26 &times;10<sup>&minus;25</sup> m&sup3;</span>
+              </div>
+              <input id="slider-V" type="range" min="0.35" max="1.00" step="0.01" value="0.80" class="w-full" oninput="updateGasParams()">
+              <div class="flex justify-between text-[10px] text-purple-400 mt-1">
+                <span>Compressed</span>
+                <span>Expanded</span>
+              </div>
+            </div>
+
+            <!-- Number of Particles N -->
+            <div class="bg-[#150c24] p-2 rounded-xl border border-purple-800/40">
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="text-purple-200 font-semibold">Particles (N)</span>
+                <span id="val-N" class="font-mono-tech text-amber-400 font-bold">80</span>
+              </div>
+              <input id="slider-N" type="range" min="15" max="180" step="1" value="80" class="w-full" oninput="updateGasParams()">
+              <div class="flex justify-between text-[10px] text-purple-400 mt-1">
+                <span>15 atoms</span>
+                <span>180 atoms</span>
+              </div>
+            </div>
+
+            <!-- Gas Atom Mass M -->
+            <div class="bg-[#150c24] p-2 rounded-xl border border-purple-800/40 flex flex-col justify-between">
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="text-purple-200 font-semibold">Atom Mass M</span>
+                <span id="val-M" class="font-mono-tech text-cyan-300 font-bold">4 u</span>
+              </div>
+              <select id="select-species" onchange="updateGasParams()" class="w-full bg-[#24143b] text-white text-[11px] rounded-lg px-2 py-1 border border-purple-500/40 focus:outline-none">
+                <option value="4">Helium (4 u)</option>
+                <option value="20">Neon (20 u)</option>
+                <option value="40">Argon (40 u)</option>
+              </select>
+              <span class="text-[10px] text-purple-400 mt-1">n<sub>Q</sub> = (M&tau; / 2&pi;&#8463;&sup2;)<sup>3/2</sup></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right 5 Cols: Speed Distribution & Exact Lecture Formulas -->
+        <div class="lg:col-span-5 flex flex-col gap-3">
+          
+          <!-- Live Speed Distribution Plot -->
+          <div class="glass-card rounded-2xl p-3.5">
+            <div class="flex items-center justify-between mb-1.5">
+              <div>
+                <h3 class="text-xs sm:text-sm font-bold text-white">Speed Distribution &amp; Classical Regime (n / n<sub>Q</sub> &ll; 1)</h3>
+                <p class="text-[10px] text-purple-300">Occupancy probability P(&epsilon;<sub>s</sub>) = (1/Z) exp(&minus;&epsilon;<sub>s</sub> / &tau;)</p>
+              </div>
+              <div id="regime-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 shrink-0">
+                Classical Regime (n &ll; n<sub>Q</sub>)
+              </div>
+            </div>
+            <div id="dist-canvas-wrapper" class="w-full h-[155px] rounded-xl bg-[#0e0718] border border-purple-700/40 overflow-hidden">
+              <canvas id="distCanvas" class="block w-full h-full"></canvas>
+            </div>
+          </div>
+
+          <!-- Thermodynamic Quantities Derived from Partition Function Z_N -->
+          <div class="glass-card rounded-2xl p-3.5 flex-1 flex flex-col justify-between">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-xs sm:text-sm font-bold text-white">Thermodynamic Quantities (Monatomic Ideal Gas)</h3>
+              <span class="text-[10px] font-mono-tech text-purple-300">&tau; = kT</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <!-- Quantum Concentration n_Q -->
+              <div class="metric-card rounded-xl p-2">
+                <div class="text-[10px] text-purple-300">Quantum Concentration (n<sub>Q</sub>)</div>
+                <div id="out-nQ" class="font-mono-tech text-xs sm:text-sm font-bold text-cyan-300 mt-0.5">7.85 &times;10<sup>29</sup> m<sup>&minus;3</sup></div>
+                <div class="text-[9px] text-purple-400">n<sub>Q</sub> = (M&tau; / 2&pi;&#8463;&sup2;)<sup>3/2</sup></div>
+              </div>
+
+              <!-- Classical Ratio n / n_Q -->
+              <div class="metric-card rounded-xl p-2">
+                <div class="text-[10px] text-purple-300">Classical Ratio (n / n<sub>Q</sub>)</div>
+                <div id="out-ratio" class="font-mono-tech text-xs sm:text-sm font-bold text-emerald-300 mt-0.5">3.12 &times;10<sup>&minus;4</sup></div>
+                <div id="out-regime-text" class="text-[9px] text-emerald-300/90">Classical Regime (n &ll; n<sub>Q</sub>)</div>
+              </div>
+
+              <!-- Helmholtz Free Energy F -->
+              <div class="metric-card rounded-xl p-2">
+                <div class="text-[10px] text-purple-300">Helmholtz Free Energy (F)</div>
+                <div id="out-F" class="font-mono-tech text-xs sm:text-sm font-bold text-amber-400 mt-0.5">&minus;16.70 eV</div>
+                <div class="text-[9px] text-purple-400">F = &tau;N [ln(n / n<sub>Q</sub>) &minus; 1]</div>
+              </div>
+
+              <!-- Average Energy U -->
+              <div class="metric-card rounded-xl p-2">
+                <div class="text-[10px] text-purple-300">Average Energy (U)</div>
+                <div id="out-U" class="font-mono-tech text-xs sm:text-sm font-bold text-emerald-300 mt-0.5">3.10 eV</div>
+                <div class="text-[9px] text-purple-400">U = &tau;&sup2;(&part;ln Z<sub>N</sub>/&part;&tau;) = (3/2) N&tau;</div>
+              </div>
+
+              <!-- Pressure P -->
+              <div class="metric-card rounded-xl p-2">
+                <div class="text-[10px] text-purple-300">Pressure (P)</div>
+                <div id="out-P" class="font-mono-tech text-xs sm:text-sm font-bold text-rose-300 mt-0.5">1.00 atm</div>
+                <div class="text-[9px] text-purple-400">P = &minus;[&part;F/&part;V]<sub>&tau;</sub> = N&tau; / V</div>
+              </div>
+
+              <!-- Entropy S -->
+              <div class="metric-card rounded-xl p-2">
+                <div class="text-[10px] text-purple-300">Entropy (S / Nk)</div>
+                <div id="out-S" class="font-mono-tech text-xs sm:text-sm font-bold text-purple-200 mt-0.5">10.57</div>
+                <div class="text-[9px] text-purple-400">S = &minus;k[&part;F/&part;&tau;]<sub>V</sub> = Nk[ln(n<sub>Q</sub>/n) + 5/2]</div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- MODE 2: TWO-STATE SYSTEM (ENERGY 0 AND EPSILON)           -->
+    <!-- ========================================================= -->
+    <section id="section-two" class="hidden space-y-3">
+      <!-- Two-State Presets Bar -->
+      <div class="glass-card rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Thermal Regimes:</span>
+          <span class="text-xs text-purple-300">Kittel Problem 1 (p. 81): Free Energy of a Two-State System</span>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="applyTwoPreset('low')" class="px-2.5 py-1 rounded-xl text-xs font-semibold bg-[#2E1A47] hover:bg-[#6A359C] border border-cyan-400/30 text-cyan-200 transition">
+            Low T (&tau; &ll; &epsilon;)
+          </button>
+          <button onclick="applyTwoPreset('peak')" class="px-2.5 py-1 rounded-xl text-xs font-semibold bg-[#2E1A47] hover:bg-[#6A359C] border border-amber-400/40 text-amber-200 transition">
+            Schottky Peak (&tau; &approx; 0.42 &epsilon;)
+          </button>
+          <button onclick="applyTwoPreset('high')" class="px-2.5 py-1 rounded-xl text-xs font-semibold bg-[#2E1A47] hover:bg-[#6A359C] border border-purple-400/30 transition">
+            High T (&tau; &gg; &epsilon;)
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+        
+        <!-- Left 6 Cols: Quantum Two-State Energy Diagram -->
+        <div class="lg:col-span-6 glass-card rounded-2xl p-3.5 flex flex-col justify-between">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div>
+              <h2 class="text-sm font-bold text-white">Two-State System (Energy 0 and &epsilon;)</h2>
+              <p class="text-[11px] text-purple-300">Boltzmann factor ratio between states: P(&epsilon;) / P(0) = e<sup>&minus;&epsilon;/&tau;</sup></p>
+            </div>
+            <div class="font-mono-tech text-[11px] px-2.5 py-1 rounded-lg bg-purple-950 border border-purple-500/40 text-amber-300">
+              Z = 1 + e<sup>&minus;&epsilon;/&tau;</sup>
+            </div>
+          </div>
+
+          <!-- Compact, Well-Framed Two-State Canvas -->
+          <div id="two-canvas-wrapper" class="relative w-full h-[270px] sm:h-[285px] rounded-xl bg-[#0e0718] border border-purple-700/50 overflow-hidden">
+            <canvas id="twoCanvas" class="block w-full h-full"></canvas>
+          </div>
+
+          <!-- Two-Level Controls -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-3 pt-2.5 border-t border-purple-700/30">
+            <div class="bg-[#150c24] p-2.5 rounded-xl border border-purple-800/40">
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="text-purple-200 font-semibold">Temperature T (K)</span>
+                <span id="val-two-T" class="font-mono-tech text-amber-400 font-bold">300 K</span>
+              </div>
+              <input id="slider-two-T" type="range" min="15" max="1500" step="5" value="300" class="w-full" oninput="updateTwoLevel()">
+              <div class="flex justify-between text-[10px] text-purple-300 mt-1">
+                <span>&tau; = kT:</span>
+                <span id="val-two-tau" class="font-mono-tech text-cyan-300">25.85 meV</span>
+              </div>
+            </div>
+
+            <div class="bg-[#150c24] p-2.5 rounded-xl border border-purple-800/40">
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="text-purple-200 font-semibold">Energy Gap &epsilon; (eV)</span>
+                <span id="val-two-eps" class="font-mono-tech text-cyan-300 font-bold">0.050 eV</span>
+              </div>
+              <input id="slider-two-eps" type="range" min="0.01" max="0.12" step="0.002" value="0.05" class="w-full" oninput="updateTwoLevel()">
+              <div class="flex justify-between text-[10px] text-purple-400 mt-1">
+                <span>0.010 eV</span>
+                <span>0.120 eV</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right 6 Cols: Thermodynamic Curves & Lecture Equations -->
+        <div class="lg:col-span-6 glass-card rounded-2xl p-3.5 flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <h3 class="text-sm font-bold text-white">Thermodynamic Functions vs. Temperature (&tau; = kT)</h3>
+              <p class="text-[11px] text-purple-300">Dimensionless Specific Heat C<sub>V</sub>/k, Entropy S/k, and Normalized Energy U/&epsilon;</p>
+            </div>
+          </div>
+
+          <div id="two-plot-wrapper" class="relative w-full h-[215px] rounded-xl bg-[#0e0718] border border-purple-700/40 overflow-hidden">
+            <canvas id="twoPlotCanvas" class="block w-full h-full"></canvas>
+          </div>
+
+          <!-- Exact Lecture Equations Cards for Two-State System -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3">
+            <div class="metric-card rounded-xl p-2">
+              <div class="text-[10px] text-purple-300">Partition Function (Z)</div>
+              <div id="two-out-Z" class="font-mono-tech text-xs sm:text-sm font-bold text-white mt-0.5">1.145</div>
+              <div class="text-[9px] text-purple-400">Z = 1 + e<sup>&minus;&epsilon;/&tau;</sup></div>
+            </div>
+            <div class="metric-card rounded-xl p-2">
+              <div class="text-[10px] text-purple-300">Helmholtz Free Energy (F)</div>
+              <div id="two-out-F" class="font-mono-tech text-xs sm:text-sm font-bold text-amber-400 mt-0.5">&minus;0.0035 eV</div>
+              <div class="text-[9px] text-purple-400">F = &minus;&tau; ln(1 + e<sup>&minus;&epsilon;/&tau;</sup>)</div>
+            </div>
+            <div class="metric-card rounded-xl p-2">
+              <div class="text-[10px] text-purple-300">Average Energy (U)</div>
+              <div id="two-out-U" class="font-mono-tech text-xs sm:text-sm font-bold text-emerald-300 mt-0.5">0.0063 eV</div>
+              <div class="text-[9px] text-purple-400">U = &epsilon; / (e<sup>&epsilon;/&tau;</sup> + 1)</div>
+            </div>
+            <div class="metric-card rounded-xl p-2">
+              <div class="text-[10px] text-purple-300">Entropy (S / k)</div>
+              <div id="two-out-S" class="font-mono-tech text-xs sm:text-sm font-bold text-purple-200 mt-0.5">0.380</div>
+              <div class="text-[9px] text-purple-400">S = &minus;k [&part;F/&part;&tau;]<sub>V</sub></div>
+            </div>
+            <div class="metric-card rounded-xl p-2 col-span-2">
+              <div class="text-[10px] text-purple-300">Specific Heat (C<sub>V</sub> / k)</div>
+              <div id="two-out-Cv" class="font-mono-tech text-xs sm:text-sm font-bold text-cyan-300 mt-0.5">0.412</div>
+              <div class="text-[9px] text-purple-400">C<sub>V</sub> = k (&epsilon;/&tau;)&sup2; e<sup>&epsilon;/&tau;</sup> / [e<sup>&epsilon;/&tau;</sup> + 1]&sup2;</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // PHYSICAL CONSTANTS (SI UNITS)
+    // =========================================================================
+    const K_B = 1.380649e-23;        // Boltzmann constant k (J/K)
+    const HBAR = 1.054571817e-34;    // Reduced Planck constant (J*s)
+    const AMU = 1.6605390666e-27;    // Atomic mass unit (kg)
+    const EV_TO_J = 1.602176634e-19; // Electronvolt to Joules
+
+    // =========================================================================
+    // GLOBAL APPLICATION STATE
+    // =========================================================================
+    let activeMode = 'gas';
+    let isPlaying = true;
+    let lastTime = performance.now();
+
+    const gasState = {
+      T: 300,
+      V_frac: 0.80,
+      N: 80,
+      mass_u: 4,
+      particles: []
+    };
+
+    const twoState = {
+      T: 300,
+      eps_eV: 0.05,
+      particles: []
+    };
+
+    const gasCanvas = document.getElementById('gasCanvas');
+    const gasCtx = gasCanvas.getContext('2d');
+    const distCanvas = document.getElementById('distCanvas');
+    const distCtx = distCanvas.getContext('2d');
+    const twoCanvas = document.getElementById('twoCanvas');
+    const twoCtx = twoCanvas.getContext('2d');
+    const twoPlotCanvas = document.getElementById('twoPlotCanvas');
+    const twoPlotCtx = twoPlotCanvas.getContext('2d');
+
+    // =========================================================================
+    // BULLETPROOF HIDPI CANVAS RESIZE (FIXES ZOOM / CLIPPING BUG)
+    // =========================================================================
+    function syncCanvasSize(canvas, ctx) {
+      const parent = canvas.parentElement;
+      if (!parent) return { w: 0, h: 0 };
+      const rect = parent.getBoundingClientRect();
+      const w = Math.max(10, Math.floor(rect.width));
+      const h = Math.max(10, Math.floor(rect.height));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        canvas.style.width = w + 'px';
+        canvas.style.height = h + 'px';
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { w, h };
+    }
+
+    function resizeAllCanvases() {
+      syncCanvasSize(gasCanvas, gasCtx);
+      syncCanvasSize(distCanvas, distCtx);
+      syncCanvasSize(twoCanvas, twoCtx);
+      syncCanvasSize(twoPlotCanvas, twoPlotCtx);
+    }
+
+    window.addEventListener('resize', () => {
+      resizeAllCanvases();
+      clampGasParticlesToChamber();
+    });
+
+    // =========================================================================
+    // IDEAL GAS PARTICLE INITIALIZATION & PHYSICS
+    // =========================================================================
+    function sampleMaxwellSpeed2D(T, mass_u) {
+      const u1 = Math.max(1e-7, Math.random());
+      const u2 = Math.random();
+      const mag = Math.sqrt(-2.0 * Math.log(u1));
+      const z0 = mag * Math.cos(2.0 * Math.PI * u2);
+      const z1 = mag * Math.sin(2.0 * Math.PI * u2);
+      const speedScale = 120 * Math.sqrt((T / 300) * (4 / mass_u));
+      return { vx: z0 * speedScale, vy: z1 * speedScale };
+    }
+
+    function getChamberBounds(w, h) {
+      const padLeft = 18;
+      const padTop = 28;
+      const padBottom = 18;
+      const maxChamberW = Math.max(100, w - 70);
+      const chamberW = maxChamberW * gasState.V_frac;
+      return {
+        left: padLeft,
+        right: padLeft + chamberW,
+        top: padTop,
+        bottom: h - padBottom,
+        width: chamberW,
+        height: h - padTop - padBottom,
+        canvasW: w,
+        canvasH: h
+      };
+    }
+
+    function syncGasParticleCount() {
+      const { w, h } = syncCanvasSize(gasCanvas, gasCtx);
+      const b = getChamberBounds(w || 540, h || 280);
+      const targetR = gasState.mass_u === 4 ? 4.0 : (gasState.mass_u === 20 ? 5.0 : 5.8);
+
+      while (gasState.particles.length < gasState.N) {
+        const vel = sampleMaxwellSpeed2D(gasState.T, gasState.mass_u);
+        gasState.particles.push({
+          x: b.left + 10 + Math.random() * Math.max(20, b.width - 20),
+          y: b.top + 10 + Math.random() * Math.max(20, b.height - 20),
+          vx: vel.vx,
+          vy: vel.vy,
+          r: targetR
+        });
+      }
+      if (gasState.particles.length > gasState.N) {
+        gasState.particles.length = gasState.N;
+      }
+      gasState.particles.forEach(p => p.r = targetR);
+    }
+
+    function clampGasParticlesToChamber() {
+      const { w, h } = syncCanvasSize(gasCanvas, gasCtx);
+      if (w <= 10 || h <= 10) return;
+      const b = getChamberBounds(w, h);
+      gasState.particles.forEach(p => {
+        if (p.x - p.r < b.left) p.x = b.left + p.r;
+        if (p.x + p.r > b.right) p.x = b.right - p.r;
+        if (p.y - p.r < b.top) p.y = b.top + p.r;
+        if (p.y + p.r > b.bottom) p.y = b.bottom - p.r;
+      });
+    }
+
+    function rescaleGasVelocities(oldT, oldM, newT, newM) {
+      const factor = Math.sqrt((newT / oldT) * (oldM / newM));
+      gasState.particles.forEach(p => {
+        p.vx *= factor;
+        p.vy *= factor;
+        if (Math.hypot(p.vx, p.vy) < 1e-3) {
+          const v = sampleMaxwellSpeed2D(newT, newM);
+          p.vx = v.vx;
+          p.vy = v.vy;
+        }
+      });
+    }
+
+    // =========================================================================
+    // THERMODYNAMIC CALCULATIONS FROM PARTITION FUNCTION Z_N
+    // =========================================================================
+    function updateThermodynamicReadouts() {
+      const T = gasState.T;
+      const tau = K_B * T; // tau = kT
+      const tau_meV = (tau / EV_TO_J) * 1000;
+      const M = gasState.mass_u * AMU;
+
+      // Quantum concentration n_Q = (M * tau / (2 * pi * hbar^2))^(3/2)
+      const nQ = Math.pow((M * tau) / (2 * Math.PI * HBAR * HBAR), 1.5);
+
+      // Physical volume V scaled so at T=300K, V_frac=0.80, N=80 -> P = 1.00 atm
+      const N_sim = gasState.N;
+      const P_ref = 101325;
+      const V_base_at_08 = (80 * K_B * 300) / P_ref;
+      const V_phys = V_base_at_08 * (gasState.V_frac / 0.80);
+
+      // Concentration n = N / V
+      const n = N_sim / V_phys;
+      const ratio = n / nQ;
+
+      // Ideal Gas Law: P = -[dF/dV]_tau = N * tau / V
+      const P_atm = ((N_sim * tau) / V_phys) / P_ref;
+
+      // Average Energy: U = tau^2 (d ln Z_N / d tau) = (3/2) N tau
+      const U_eV = (1.5 * N_sim * tau) / EV_TO_J;
+
+      // Helmholtz Free Energy: F = tau * N * [ln(n / n_Q) - 1]
+      const ln_n_over_nQ = Math.log(Math.max(1e-30, n / nQ));
+      const F_eV = (tau * N_sim * (ln_n_over_nQ - 1.0)) / EV_TO_J;
+
+      // Sackur-Tetrode Entropy: S / (Nk) = ln(n_Q / n) + 5/2
+      const S_per_Nk = -ln_n_over_nQ + 2.5;
+
+      // Update UI text
+      document.getElementById('val-tau').textContent = `${tau_meV.toFixed(2)} meV`;
+      document.getElementById('val-V').innerHTML = `${(V_phys * 1e25).toFixed(2)} &times;10<sup>&minus;25</sup> m&sup3;`;
+      document.getElementById('out-nQ').innerHTML = `${nQ.toExponential(2)} m<sup>&minus;3</sup>`;
+      document.getElementById('out-ratio').textContent = ratio.toExponential(2);
+      document.getElementById('out-F').textContent = `${F_eV.toFixed(2)} eV`;
+      document.getElementById('out-U').textContent = `${U_eV.toFixed(2)} eV`;
+      document.getElementById('out-P').textContent = `${P_atm.toFixed(2)} atm`;
+      document.getElementById('out-S').textContent = S_per_Nk.toFixed(2);
+
+      const badge = document.getElementById('regime-badge');
+      const regText = document.getElementById('out-regime-text');
+      if (ratio < 1e-3) {
+        badge.className = "px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 shrink-0";
+        badge.innerHTML = "Classical Regime (n &ll; n<sub>Q</sub>)";
+        regText.className = "text-[9px] text-emerald-300/90";
+        regText.innerHTML = "Classical Regime (n &ll; n<sub>Q</sub>)";
+      } else if (ratio < 0.05) {
+        badge.className = "px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 border border-amber-400/50 text-amber-300 shrink-0";
+        badge.innerHTML = "Transition Regime (n / n<sub>Q</sub> rising)";
+        regText.className = "text-[9px] text-amber-300/90";
+        regText.innerHTML = "Approaching Quantum Limit";
+      } else {
+        badge.className = "px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/25 border border-cyan-400/60 text-cyan-200 shrink-0";
+        badge.innerHTML = "Quantum Overlap (n &sim; n<sub>Q</sub>)";
+        regText.className = "text-[9px] text-cyan-300";
+        regText.innerHTML = "Quantum Wavepackets Overlap";
+      }
+    }
+
+    function updateGasParams() {
+      const oldT = gasState.T;
+      const oldM = gasState.mass_u;
+
+      gasState.T = parseFloat(document.getElementById('slider-T').value);
+      gasState.V_frac = parseFloat(document.getElementById('slider-V').value);
+      gasState.N = parseInt(document.getElementById('slider-N').value, 10);
+      gasState.mass_u = parseFloat(document.getElementById('select-species').value);
+
+      document.getElementById('val-T').textContent = `${gasState.T} K`;
+      document.getElementById('val-N').textContent = gasState.N;
+      document.getElementById('val-M').textContent = `${gasState.mass_u} u`;
+
+      rescaleGasVelocities(oldT, oldM, gasState.T, gasState.mass_u);
+      syncGasParticleCount();
+      clampGasParticlesToChamber();
+      updateThermodynamicReadouts();
+    }
+
+    function applyGasPreset(preset) {
+      if (preset === 'room') {
+        document.getElementById('slider-T').value = 300;
+        document.getElementById('slider-V').value = 0.80;
+        document.getElementById('slider-N').value = 80;
+        document.getElementById('select-species').value = "4";
+      } else if (preset === 'high') {
+        document.getElementById('slider-T').value = 800;
+        document.getElementById('slider-V').value = 0.45;
+        document.getElementById('slider-N').value = 130;
+        document.getElementById('select-species').value = "40";
+      } else if (preset === 'cryo') {
+        document.getElementById('slider-T').value = 5;
+        document.getElementById('slider-V').value = 0.40;
+        document.getElementById('slider-N').value = 120;
+        document.getElementById('select-species').value = "4";
+      }
+      updateGasParams();
+    }
+
+    // =========================================================================
+    // GAS CHAMBER STEP & RENDERING
+    // =========================================================================
+    function stepGasPhysics(dt, w, h) {
+      const b = getChamberBounds(w, h);
+      const particles = gasState.particles;
+      const subSteps = 3;
+      const subDt = dt / subSteps;
+
+      for (let s = 0; s < subSteps; s++) {
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          p.x += p.vx * subDt;
+          p.y += p.vy * subDt;
+
+          if (p.x - p.r < b.left) { p.x = b.left + p.r; p.vx = Math.abs(p.vx); }
+          else if (p.x + p.r > b.right) { p.x = b.right - p.r; p.vx = -Math.abs(p.vx); }
+
+          if (p.y - p.r < b.top) { p.y = b.top + p.r; p.vy = Math.abs(p.vy); }
+          else if (p.y + p.r > b.bottom) { p.y = b.bottom - p.r; p.vy = -Math.abs(p.vy); }
+        }
+
+        for (let i = 0; i < particles.length; i++) {
+          for (let j = i + 1; j < particles.length; j++) {
+            const p1 = particles[i];
+            const p2 = particles[j];
+            const dx = p2.x - p1.x;
+            const dy = p2.y - p1.y;
+            const minDist = p1.r + p2.r;
+            const distSq = dx * dx + dy * dy;
+
+            if (distSq > 0 && distSq < minDist * minDist) {
+              const dist = Math.sqrt(distSq);
+              const nx = dx / dist;
+              const ny = dy / dist;
+              const overlap = 0.5 * (minDist - dist);
+              p1.x -= nx * overlap;
+              p1.y -= ny * overlap;
+              p2.x += nx * overlap;
+              p2.y += ny * overlap;
+
+              const dvx = p2.vx - p1.vx;
+              const dvy = p2.vy - p1.vy;
+              const dot = dvx * nx + dvy * ny;
+              if (dot < 0) {
+                p1.vx += dot * nx;
+                p1.vy += dot * ny;
+                p2.vx -= dot * nx;
+                p2.vy -= dot * ny;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    function drawGasChamber(w, h) {
+      const b = getChamberBounds(w, h);
+      const ctx = gasCtx;
+      ctx.clearRect(0, 0, w, h);
+
+      // Background grid
+      ctx.strokeStyle = 'rgba(106, 53, 156, 0.14)';
+      ctx.lineWidth = 1;
+      for (let x = b.left; x < w - 18; x += 24) {
+        ctx.beginPath(); ctx.moveTo(x, b.top); ctx.lineTo(x, b.bottom); ctx.stroke();
+      }
+      for (let y = b.top; y <= b.bottom; y += 24) {
+        ctx.beginPath(); ctx.moveTo(b.left, y); ctx.lineTo(w - 18, y); ctx.stroke();
+      }
+
+      // Chamber interior fill
+      const tempNorm = Math.min(1, Math.max(0, (gasState.T - 3) / 900));
+      const chamberGrad = ctx.createLinearGradient(b.left, b.top, b.right, b.bottom);
+      chamberGrad.addColorStop(0, `rgba(${Math.round(46 + 130 * tempNorm)}, 26, ${Math.round(95 - 45 * tempNorm)}, 0.35)`);
+      chamberGrad.addColorStop(1, 'rgba(18, 9, 31, 0.55)');
+      ctx.fillStyle = chamberGrad;
+      ctx.fillRect(b.left, b.top, b.width, b.height);
+
+      // Thermal de Broglie halo radius
+      const deBroglieRadius = Math.min(24, 34 / Math.sqrt(gasState.T * (gasState.mass_u / 4)));
+
+      gasState.particles.forEach(p => {
+        const speed = Math.hypot(p.vx, p.vy);
+        let coreColor = '#38bdf8';
+        if (gasState.T > 450) coreColor = speed > 240 ? '#fbbf24' : '#f97316';
+        else if (gasState.T > 100) coreColor = speed > 190 ? '#f59e0b' : '#c084fc';
+        else coreColor = '#22d3ee';
+
+        if (deBroglieRadius > p.r + 1.5) {
+          const haloGrad = ctx.createRadialGradient(p.x, p.y, p.r * 0.4, p.x, p.y, deBroglieRadius);
+          haloGrad.addColorStop(0, 'rgba(34, 211, 238, 0.38)');
+          haloGrad.addColorStop(1, 'rgba(34, 211, 238, 0.0)');
+          ctx.fillStyle = haloGrad;
+          ctx.beginPath(); ctx.arc(p.x, p.y, deBroglieRadius, 0, Math.PI * 2); ctx.fill();
+        }
+
+        ctx.fillStyle = coreColor;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+
+        ctx.fillStyle = 'rgba(255,255,255,0.65)';
+        ctx.beginPath(); ctx.arc(p.x - p.r * 0.3, p.y - p.r * 0.3, p.r * 0.28, 0, Math.PI * 2); ctx.fill();
+      });
+
+      // Cylinder Walls
+      ctx.strokeStyle = '#9333ea';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(w - 18, b.top);
+      ctx.lineTo(b.left, b.top);
+      ctx.lineTo(b.left, b.bottom);
+      ctx.lineTo(w - 18, b.bottom);
+      ctx.stroke();
+
+      // Movable Piston Head & Shaft
+      const pistonW = 12;
+      const pistonGrad = ctx.createLinearGradient(b.right, b.top, b.right + pistonW, b.top);
+      pistonGrad.addColorStop(0, '#f59e0b');
+      pistonGrad.addColorStop(0.5, '#fbbf24');
+      pistonGrad.addColorStop(1, '#b45309');
+      ctx.fillStyle = pistonGrad;
+      ctx.fillRect(b.right, b.top + 2, pistonW, b.height - 4);
+
+      const midY = (b.top + b.bottom) / 2;
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(b.right + pistonW, midY - 6, Math.max(4, (w - 18) - (b.right + pistonW)), 12);
+
+      // Top HUD Labels inside canvas (cleanly fitted)
+      ctx.fillStyle = '#e9d5ff';
+      ctx.font = '600 11px Inter, sans-serif';
+      ctx.fillText(`Box Volume V = L³ (n = N/V)`, b.left + 4, b.top - 9);
+
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillText(`P = Nτ / V`, Math.max(b.left + 175, Math.min(b.right - 25, w - 85)), b.top - 9);
+    }
+
+    function drawSpeedDistribution(w, h) {
+      const ctx = distCtx;
+      ctx.clearRect(0, 0, w, h);
+
+      const padL = 32, padR = 14, padT = 16, padB = 24;
+      const plotW = Math.max(50, w - padL - padR);
+      const plotH = Math.max(40, h - padT - padB);
+
+      const vScale = 120 * Math.sqrt((gasState.T / 300) * (4 / gasState.mass_u));
+      const numBins = 16;
+      const maxU = 3.6;
+      const bins = new Array(numBins).fill(0);
+
+      gasState.particles.forEach(p => {
+        const speed = Math.hypot(p.vx, p.vy);
+        const u = speed / Math.max(1e-5, vScale);
+        const idx = Math.min(numBins - 1, Math.floor((u / maxU) * numBins));
+        bins[idx]++;
+      });
+
+      const binWidthU = maxU / numBins;
+      const densities = bins.map(count => count / (gasState.N * binWidthU));
+      const maxY = 0.85;
+
+      // Axes
+      ctx.strokeStyle = 'rgba(168, 127, 214, 0.4)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(padL, padT);
+      ctx.lineTo(padL, padT + plotH);
+      ctx.lineTo(padL + plotW, padT + plotH);
+      ctx.stroke();
+
+      // Bars
+      const barW = plotW / numBins;
+      for (let i = 0; i < numBins; i++) {
+        const barH = Math.min(plotH, (densities[i] / maxY) * plotH);
+        const x = padL + i * barW + 1.5;
+        const y = padT + plotH - barH;
+        ctx.fillStyle = 'rgba(106, 53, 156, 0.72)';
+        ctx.fillRect(x, y, Math.max(1, barW - 3), barH);
+        ctx.strokeStyle = 'rgba(192, 132, 252, 0.55)';
+        ctx.strokeRect(x, y, Math.max(1, barW - 3), barH);
+      }
+
+      // Theoretical Boltzmann Curve
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      for (let px = 0; px <= plotW; px += 3) {
+        const u = (px / plotW) * maxU;
+        const pdf = u * Math.exp(-0.5 * u * u);
+        const py = padT + plotH - (pdf / maxY) * plotH;
+        if (px === 0) ctx.moveTo(padL + px, py);
+        else ctx.lineTo(padL + px, py);
+      }
+      ctx.stroke();
+
+      // Axis & Legend Labels
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '10px Inter, sans-serif';
+      ctx.fillText('P(v)', 6, padT + 9);
+      ctx.fillText('Thermal Speed Ratio (v / v_th)', padL + plotW / 2 - 68, h - 6);
+
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(padL + plotW - 118, padT + 4, 12, 3);
+      ctx.fillStyle = '#fde68a';
+      ctx.fillText('Boltzmann Distribution', padL + plotW - 102, padT + 9);
+    }
+
+    // =========================================================================
+    // MODE 2: TWO-LEVEL SYSTEM (ENERGY 0 AND EPSILON)
+    // =========================================================================
+    function initTwoLevelParticles() {
+      twoState.particles = [];
+      for (let i = 0; i < 48; i++) {
+        twoState.particles.push({
+          level: 0,
+          xFrac: 0.08 + Math.random() * 0.84,
+          yCurrent: 0,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+      updateTwoLevel();
+    }
+
+    function updateTwoLevel() {
+      twoState.T = parseFloat(document.getElementById('slider-two-T').value);
+      twoState.eps_eV = parseFloat(document.getElementById('slider-two-eps').value);
+
+      const tau_eV = (K_B * twoState.T) / EV_TO_J;
+      const tau_meV = tau_eV * 1000;
+      const x = twoState.eps_eV / tau_eV;
+      const Z = 1.0 + Math.exp(-x);
+      const F_eV = -tau_eV * Math.log(Z);
+      const U_eV = twoState.eps_eV / (Math.exp(x) + 1.0);
+      const S_k = x / (Math.exp(x) + 1.0) + Math.log(1.0 + Math.exp(-x));
+      const Cv_k = (x * x * Math.exp(x)) / Math.pow(Math.exp(x) + 1.0, 2);
+
+      document.getElementById('val-two-T').textContent = `${twoState.T} K`;
+      document.getElementById('val-two-tau').textContent = `${tau_meV.toFixed(2)} meV`;
+      document.getElementById('val-two-eps').textContent = `${twoState.eps_eV.toFixed(3)} eV`;
+
+      document.getElementById('two-out-Z').textContent = Z.toFixed(3);
+      document.getElementById('two-out-F').textContent = `${F_eV.toFixed(4)} eV`;
+      document.getElementById('two-out-U').textContent = `${U_eV.toFixed(4)} eV`;
+      document.getElementById('two-out-S').textContent = S_k.toFixed(3);
+      document.getElementById('two-out-Cv').textContent = Cv_k.toFixed(3);
+    }
+
+    function applyTwoPreset(preset) {
+      const eps = parseFloat(document.getElementById('slider-two-eps').value);
+      const eps_K = (eps * EV_TO_J) / K_B;
+      if (preset === 'low') {
+        document.getElementById('slider-two-T').value = Math.max(15, Math.round(0.12 * eps_K));
+      } else if (preset === 'peak') {
+        // Schottky peak occurs at tau / eps ≈ 0.417
+        document.getElementById('slider-two-T').value = Math.min(1500, Math.max(15, Math.round(0.417 * eps_K)));
+      } else if (preset === 'high') {
+        document.getElementById('slider-two-T').value = Math.min(1500, Math.round(2.4 * eps_K));
+      }
+      updateTwoLevel();
+    }
+
+    function stepAndDrawTwoLevel(dt, nowMs, w, h) {
+      const ctx = twoCtx;
+      ctx.clearRect(0, 0, w, h);
+
+      const tau_eV = (K_B * twoState.T) / EV_TO_J;
+      const x = twoState.eps_eV / tau_eV;
+      const pExcited = Math.exp(-x) / (1.0 + Math.exp(-x));
+      const pGround = 1.0 - pExcited;
+
+      // Well-proportioned vertical margins so both levels & labels always fit cleanly
+      const groundY = h - 46;
+      const minExcitedY = 48;
+      const maxGapPx = Math.max(60, groundY - minExcitedY);
+      const gapFrac = 0.38 + ((twoState.eps_eV - 0.01) / 0.11) * 0.62;
+      const excitedY = groundY - maxGapPx * gapFrac;
+
+      // Stochastic Boltzmann occupancy updates
+      const transitionRate = 2.8;
+      twoState.particles.forEach(p => {
+        if (Math.random() < transitionRate * dt) {
+          p.level = Math.random() < pExcited ? 1 : 0;
+        }
+        const targetY = (p.level === 1 ? excitedY : groundY) - 9 + Math.sin(nowMs * 0.004 + p.phase) * 2.5;
+        if (p.yCurrent === 0) p.yCurrent = targetY;
+        p.yCurrent += (targetY - p.yCurrent) * Math.min(1, dt * 10);
+      });
+
+      // Energy Gap Arrow on left
+      const arrowX = 28;
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.75)';
+      ctx.setLineDash([4, 3]);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(arrowX, groundY);
+      ctx.lineTo(arrowX, excitedY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Arrowheads
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.moveTo(arrowX, excitedY);
+      ctx.lineTo(arrowX - 4, excitedY + 7);
+      ctx.lineTo(arrowX + 4, excitedY + 7);
+      ctx.fill();
+
+      ctx.font = 'bold 11px JetBrains Mono, monospace';
+      ctx.fillText(`ΔE = ε = ${twoState.eps_eV.toFixed(3)} eV`, arrowX + 8, (groundY + excitedY) / 2 + 4);
+
+      // Horizontal Level Coordinates
+      const lineLeft = 46;
+      const lineRight = Math.max(lineLeft + 120, w - 115);
+
+      // Ground State Line (State 0: Energy 0)
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(lineLeft, groundY);
+      ctx.lineTo(lineRight, groundY);
+      ctx.stroke();
+
+      ctx.fillStyle = '#bae6fd';
+      ctx.font = 'bold 11px Inter, sans-serif';
+      ctx.fillText('Ground State: Energy = 0', lineLeft, groundY + 18);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText(`P(0) = ${(pGround * 100).toFixed(1)}%`, lineRight + 10, groundY + 4);
+
+      // Excited State Line (State 1: Energy epsilon)
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(lineLeft, excitedY);
+      ctx.lineTo(lineRight, excitedY);
+      ctx.stroke();
+
+      ctx.fillStyle = '#fde68a';
+      ctx.fillText(`Excited State: Energy = ε (${twoState.eps_eV.toFixed(3)} eV)`, lineLeft, excitedY - 12);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillText(`P(ε) = ${(pExcited * 100).toFixed(1)}%`, lineRight + 10, excitedY + 4);
+
+      // Glowing Quantum Particles
+      twoState.particles.forEach(p => {
+        const px = lineLeft + 12 + p.xFrac * (lineRight - lineLeft - 24);
+        const py = p.yCurrent;
+        const isExcited = p.level === 1;
+
+        const glow = ctx.createRadialGradient(px, py, 1, px, py, 10);
+        glow.addColorStop(0, isExcited ? 'rgba(245, 158, 11, 0.85)' : 'rgba(56, 189, 248, 0.85)');
+        glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(px, py, 10, 0, Math.PI * 2); ctx.fill();
+
+        ctx.fillStyle = isExcited ? '#fef08a' : '#e0f2fe';
+        ctx.beginPath(); ctx.arc(px, py, 3.6, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+
+    function drawTwoLevelCurves(w, h) {
+      const ctx = twoPlotCtx;
+      ctx.clearRect(0, 0, w, h);
+
+      const padL = 36, padR = 16, padT = 26, padB = 26;
+      const plotW = Math.max(50, w - padL - padR);
+      const plotH = Math.max(40, h - padT - padB);
+      const maxT = 1500;
+      const maxY = 0.80;
+
+      // Subtle horizontal grid lines
+      ctx.strokeStyle = 'rgba(168, 127, 214, 0.14)';
+      ctx.lineWidth = 1;
+      [0.2, 0.4, 0.6].forEach(yVal => {
+        const gy = padT + plotH - (yVal / maxY) * plotH;
+        ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(padL + plotW, gy); ctx.stroke();
+      });
+
+      // Axes
+      ctx.strokeStyle = 'rgba(168, 127, 214, 0.45)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(padL, padT);
+      ctx.lineTo(padL, padT + plotH);
+      ctx.lineTo(padL + plotW, padT + plotH);
+      ctx.stroke();
+
+      const eps = twoState.eps_eV;
+
+      function plotSeries(fn, color) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        for (let px = 0; px <= plotW; px += 3) {
+          const T = 15 + (px / plotW) * (maxT - 15);
+          const tau = (K_B * T) / EV_TO_J;
+          const x = eps / tau;
+          const val = fn(x);
+          const py = padT + plotH - Math.min(1, val / maxY) * plotH;
+          if (px === 0) ctx.moveTo(padL + px, py);
+          else ctx.lineTo(padL + px, py);
+        }
+        ctx.stroke();
+      }
+
+      // 1) Normalized Energy U / eps = 1 / (exp(x) + 1)
+      plotSeries(x => 1.0 / (Math.exp(x) + 1.0), '#34d399');
+
+      // 2) Entropy S / k = x/(exp(x)+1) + ln(1 + exp(-x))
+      plotSeries(x => x / (Math.exp(x) + 1.0) + Math.log(1.0 + Math.exp(-x)), '#c084fc');
+
+      // 3) Specific Heat C_V / k = x^2 * exp(x) / (exp(x) + 1)^2
+      plotSeries(x => (x * x * Math.exp(x)) / Math.pow(Math.exp(x) + 1.0, 2), '#22d3ee');
+
+      // Vertical Temperature Cursor
+      const curX = padL + ((twoState.T - 15) / (maxT - 15)) * plotW;
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.8)';
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(curX, padT);
+      ctx.lineTo(curX, padT + plotH);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Marker dots at current T
+      const curTau = (K_B * twoState.T) / EV_TO_J;
+      const curRatio = eps / curTau;
+      const curU = 1.0 / (Math.exp(curRatio) + 1.0);
+      const curS = curRatio / (Math.exp(curRatio) + 1.0) + Math.log(1.0 + Math.exp(-curRatio));
+      const curCv = (curRatio * curRatio * Math.exp(curRatio)) / Math.pow(Math.exp(curRatio) + 1.0, 2);
+
+      [
+        [curU, '#34d399'],
+        [curS, '#c084fc'],
+        [curCv, '#22d3ee']
+      ].forEach(([val, col]) => {
+        const py = padT + plotH - Math.min(1, val / maxY) * plotH;
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc(curX, py, 4.2, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      });
+
+      // Y-Axis Ticks & X-Axis Label
+      ctx.font = '10px Inter, sans-serif';
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillText('0.6', 12, padT + plotH - (0.6 / maxY) * plotH + 3);
+      ctx.fillText('0.4', 12, padT + plotH - (0.4 / maxY) * plotH + 3);
+      ctx.fillText('0.2', 12, padT + plotH - (0.2 / maxY) * plotH + 3);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillText('Temperature T (15 K → 1500 K)', padL + plotW / 2 - 68, h - 6);
+
+      // Compact Top-Left Legend Inside Plot (Never Clips on Right)
+      const legends = [
+        ['C_V / k', '#22d3ee'],
+        ['S / k', '#c084fc'],
+        ['U / ε', '#34d399']
+      ];
+      legends.forEach(([label, col], idx) => {
+        const lx = padL + 8 + idx * 72;
+        ctx.fillStyle = col;
+        ctx.fillRect(lx, 8, 10, 3);
+        ctx.fillStyle = '#f1f5f9';
+        ctx.font = '600 10px Inter, sans-serif';
+        ctx.fillText(label, lx + 14, 13);
+      });
+    }
+
+    // =========================================================================
+    // UI NAVIGATION & MAIN ANIMATION LOOP
+    // =========================================================================
+    function switchMode(mode) {
+      activeMode = mode;
+      document.getElementById('tab-gas').classList.toggle('active', mode === 'gas');
+      document.getElementById('tab-two').classList.toggle('active', mode === 'two');
+      document.getElementById('section-gas').classList.toggle('hidden', mode !== 'gas');
+      document.getElementById('section-two').classList.toggle('hidden', mode !== 'two');
+
+      // Re-measure canvases immediately after tab visibility changes
+      requestAnimationFrame(() => {
+        resizeAllCanvases();
+        clampGasParticlesToChamber();
+      });
+    }
+
+    function togglePlay() {
+      isPlaying = !isPlaying;
+      document.getElementById('play-icon').innerHTML = isPlaying ? '&#10074;&#10074;' : '&#9654;';
+      document.getElementById('play-label').textContent = isPlaying ? 'Pause' : 'Resume';
+    }
+
+    function resetSimulation() {
+      if (activeMode === 'gas') {
+        applyGasPreset('room');
+      } else {
+        document.getElementById('slider-two-T').value = 300;
+        document.getElementById('slider-two-eps').value = 0.05;
+        updateTwoLevel();
+      }
+    }
+
+    function animate(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (activeMode === 'gas') {
+        const gSize = syncCanvasSize(gasCanvas, gasCtx);
+        const dSize = syncCanvasSize(distCanvas, distCtx);
+        if (gSize.w > 10 && gSize.h > 10) {
+          if (isPlaying) stepGasPhysics(dt, gSize.w, gSize.h);
+          drawGasChamber(gSize.w, gSize.h);
+        }
+        if (dSize.w > 10 && dSize.h > 10) {
+          drawSpeedDistribution(dSize.w, dSize.h);
+        }
+      } else {
+        const tSize = syncCanvasSize(twoCanvas, twoCtx);
+        const pSize = syncCanvasSize(twoPlotCanvas, twoPlotCtx);
+        if (tSize.w > 10 && tSize.h > 10) {
+          stepAndDrawTwoLevel(isPlaying ? dt : 0, now, tSize.w, tSize.h);
+        }
+        if (pSize.w > 10 && pSize.h > 10) {
+          drawTwoLevelCurves(pSize.w, pSize.h);
+        }
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    window.onload = function () {
+      resizeAllCanvases();
+      syncGasParticleCount();
+      updateThermodynamicReadouts();
+      initTwoLevelParticles();
+      requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+</html>
